@@ -3,7 +3,7 @@ import './styles.css';
 import { computeState, todayISO, formatDateHuman } from './model.js';
 import * as store from './state.js';
 import { expandToWeekly } from './state.js';
-import { renderDashboard } from './ui/dashboard.js';
+import { renderDashboard, animateStreakNumbers } from './ui/dashboard.js';
 import { renderHistory } from './ui/history.js';
 import { renderSettings, refreshSettingsComputed } from './ui/settings.js';
 import { renderStats } from './ui/stats.js';
@@ -50,6 +50,7 @@ function render() {
   else page = renderDashboard(state, flags);
 
   app.innerHTML = page;
+  animateStreakNumbers(app);
 
   tabbar.innerHTML = TABS.map((tab) => `
     <button class="tab ${tab.id === ui.tab ? 'active' : ''}" data-tab="${tab.id}">

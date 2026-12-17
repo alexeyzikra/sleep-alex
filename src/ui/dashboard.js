@@ -35,20 +35,94 @@ function balanceCard(state) {
     </section>`;
 }
 
+// Отметки, до которых растёт полоска. Это не вехи —
+// просто ближайшие круглые числа, чтобы был виден путь до следующего.
+const STREAK_TILES = [
+  {
+    key: 'record', icon: '🔥', tone: 'fire', hotAt: 7,
+    value: (s) => s.recordStreak,
+    label: 'дней подряд<br>с записями',
+    targets: [3, 7, 14, 30, 60, 100],
+  },
+  {
+    key: 'noblack', icon: '🛡️', tone: 'shield', hotAt: 7,
+    value: (s) => s.noBlackStreak,
+    label: 'ночей подряд<br>без срывов',
+    targets: [3, 7, 14, 30, 60, 100],
+  },
+  {
+    key: 'clean', icon: '✅', tone: 'clean', hotAt: 5,
+    value: (s) => s.cleanStreak,
+    label: 'чистых ночей<br>подряд',
+    targets: [3, 5, 10, 20, 30, 60, 100],
+  },
+];
+
+/** Ближайшая отметка и пройденная часть пути до неё */
+function streakCheckpoint(num, targets) {
+  for (const target of targets) {
+    if (num < target) {
+      return { next: target, progress: num / target };
+    }
+  }
+  return null;
+}
+
 function streaksCard(state) {
   // От самого лояльного к самому строгому: записал → без срывов → чисто.
-  // Нижний всегда капает, пока держишься в рамках, даже если ночи так себе.
-  const items = [
-    { icon: '🔥', num: state.recordStreak, label: 'дней подряд<br>с записями' },
-    { icon: '🛡️', num: state.noBlackStreak, label: 'ночей подряд<br>без срывов' },
-    { icon: '✅', num: state.cleanStreak, label: 'чистых ночей<br>подряд' },
-  ];
-  return `<div class="streaks">${items.map((s) => `
-    <div class="streak">
-      <div class="streak-icon">${s.icon}</div>
-      <div class="streak-num ${s.num === 0 ? 'zero' : ''}">${s.num}</div>
-      <div class="streak-label">${s.label}</div>
-    </div>`).join('')}</div>`;
+  return `<div class="streaks">${STREAK_TILES.map((tile) => {
+    const num = tile.value(state);
+    const checkpoint = streakCheckpoint(num, tile.targets);
+    const tier = num === 0 ? 'is-zero' : (num >= tile.hotAt ? 'is-hot' : 'is-active');
+    const fill = checkpoint ? Math.round(checkpoint.progress * 100) : 100;
+    const note = num === 0
+      ? 'старт сегодня'
+      : checkpoint
+        ? `ещё ${checkpoint.next - num} до <b>${checkpoint.next}</b>`
+        : 'дальше — легенда';
+
+    return `<div class="streak ${tile.tone} ${tier}">
+      <div class="streak-icon">${tile.icon}</div>
+      <div class="streak-num" data-streak-key="${tile.key}" data-streak-count="${num}">${num}</div>
+      <div class="streak-label">${tile.label}</div>
+      <div class="streak-meter" aria-hidden="true"><i style="--fill:${fill}%"></i></div>
+      <div class="streak-note">${note}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+/**
+ * Числа стриков подкручиваются до нового значения. Первый показ идёт
+ * от нуля, дальше — от прошлого показанного, чтобы после чек-ина
+ * не начинать считать заново. При «уменьшить движение» не трогаем.
+ */
+const shownStreakValues = new Map();
+
+export function animateStreakNumbers(root) {
+  const nodes = root.querySelectorAll('[data-streak-count]');
+  if (!nodes.length) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  for (const el of nodes) {
+    const key = el.dataset.streakKey;
+    const target = Number(el.dataset.streakCount) || 0;
+    const from = shownStreakValues.has(key) ? shownStreakValues.get(key) : 0;
+    shownStreakValues.set(key, target);
+    el.textContent = String(target);
+    if (calm || from === target) continue;
+
+    const start = performance.now();
+    const delta = target - from;
+    el.textContent = String(from);
+    const tick = (now) => {
+      if (!el.isConnected) return;
+      const progress = Math.min(1, (now - start) / 650);
+      const eased = 1 - (1 - progress) ** 3;
+      el.textContent = String(Math.round(from + delta * eased));
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 }
 
 function formCard(state) {
