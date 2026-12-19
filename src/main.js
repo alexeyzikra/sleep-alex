@@ -311,6 +311,8 @@ app.addEventListener('change', (event) => {
 let renderedDay = todayISO();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
+  // При открытой форме не перечитываем: сначала пусть сохранят введённое
+  if (!activeSheet) store.reload();
   if (todayISO() !== renderedDay) {
     renderedDay = todayISO();
     render();
@@ -324,7 +326,8 @@ render();
 // Регистрируем только в собранной версии: в dev он только мешает,
 // подсовывая закэшированные модули. Путь относительный — иначе
 // на GitHub Pages (сайт лежит в /<имя-репы>/) scope уедет в корень домена.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// С локальным сервером он тоже не нужен и только задерживал бы обновления.
+if (import.meta.env.PROD && !store.fileStorage && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => { /* офлайн просто не включится */ });
   });

@@ -7,7 +7,7 @@
  */
 
 import { esc } from './common.js';
-import { getData } from '../state.js';
+import { getData, fileStorage } from '../state.js';
 import {
   weeklyPlan, plannedFor, anchorWake, formatDuration, fromMinutes,
   isoWeek, weekParity, todayISO, PENALTY,
@@ -188,8 +188,10 @@ export function renderSettings(state) {
       <section class="card">
         <h2 class="card-title">Бэкап и перенос</h2>
         <p class="small muted" style="margin:0 0 13px">
-          История хранится только в этом браузере. Импорт сливает записи
-          по дате, так что телефон и ноутбук можно сводить вместе.
+          ${fileStorage
+            ? 'История хранится в файле data/sleep.json в папке приложения.'
+            : 'История хранится только в этом браузере.'}
+          Импорт сливает записи по дате, ничего не затирая целиком.
         </p>
         <button class="btn" data-action="export">⬇️ Скачать JSON${entryCount ? ` (${entryCount} ночей)` : ''}</button>
         <button class="btn mt" data-action="import">⬆️ Загрузить JSON</button>

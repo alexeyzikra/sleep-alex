@@ -1,5 +1,6 @@
 /**
- * Хранение в localStorage + экспорт/импорт JSON.
+ * Хранение + экспорт/импорт JSON. Мест хранения два: localStorage
+ * (сайт) и файл через локальный сервер (запуск с компьютера).
  *
  * Каждое обращение к localStorage обёрнуто в try/catch: в приватном окне
  * и при заблокированных данных сайта он может бросать исключение, и
@@ -161,8 +162,29 @@ function emptyData() {
   };
 }
 
+/** Метку ставит server.mjs: значит, записи лежат в файле, а не в браузере */
+export const fileStorage = typeof document !== 'undefined'
+  && Boolean(document.querySelector('meta[name="sleep-storage"][content="file"]'));
+
+/** Версия файла, с которой мы работаем; null — файл не прочитан, писать нельзя */
+let fileRevision = null;
+
 /**
- * Почему последняя попытка записи не удалась: null | 'quota' | 'blocked'.
+ * Синхронный запрос намеренно: сервер на этом же компьютере, файл крошечный,
+ * а вызывающему коду нужно сразу знать, легла ли запись.
+ */
+function request(method, body) {
+  const xhr = new XMLHttpRequest();
+  xhr.open(method, './api/data', false);
+  xhr.setRequestHeader('X-Diary-Request', '1');
+  if (body !== undefined) xhr.setRequestHeader('If-Match', fileRevision);
+  xhr.send(body);
+  return xhr;
+}
+
+/**
+ * Почему последняя попытка записи не удалась:
+ * null | 'quota' | 'blocked' | 'server' | 'stale' | 'broken'.
  * Различать важно: переполнение лечится экспортом и чисткой, запрет —
  * настройками браузера, и советовать одно вместо другого бесполезно.
  */
@@ -177,7 +199,41 @@ function isQuotaError(err) {
     || err.code === 1014;
 }
 
+function readFile() {
+  try {
+    const xhr = request('GET');
+    if (xhr.status !== 200) throw new Error(String(xhr.status));
+    fileRevision = xhr.getResponseHeader('ETag');
+    storageError = null;
+    return xhr.responseText || null;
+  } catch {
+    fileRevision = null;
+    storageError = 'server';
+    return null;
+  }
+}
+
+function writeFile(value) {
+  if (fileRevision === null) {
+    storageError = storageError || 'server';
+    return false;
+  }
+  try {
+    const xhr = request('PUT', value);
+    if (xhr.status === 204) {
+      fileRevision = xhr.getResponseHeader('ETag');
+      storageError = null;
+      return true;
+    }
+    storageError = xhr.status === 409 ? 'stale' : 'server';
+  } catch {
+    storageError = 'server';
+  }
+  return false;
+}
+
 function readRaw() {
+  if (fileStorage) return readFile();
   try {
     const current = localStorage.getItem(STORAGE_KEY);
     if (current !== null) return current;
@@ -196,6 +252,7 @@ function readRaw() {
 }
 
 function writeRaw(value) {
+  if (fileStorage) return writeFile(value);
   try {
     localStorage.setItem(STORAGE_KEY, value);
     storageError = null;
@@ -251,17 +308,25 @@ export function normalize(raw) {
   };
 }
 
-let data = (() => {
+function load() {
   const raw = readRaw();
   if (!raw) return emptyData();
   try {
     return normalize(JSON.parse(raw));
   } catch {
-    // Повреждённый JSON лучше не терять молча — отложим копию в сторону
-    try { localStorage.setItem(STORAGE_KEY + '.broken', raw); } catch { /* не критично */ }
+    if (fileStorage) {
+      // Испорченный файл не трогаем: запись запрещена, пока его не починят
+      fileRevision = null;
+      storageError = 'broken';
+    } else {
+      // Повреждённый JSON лучше не терять молча — отложим копию в сторону
+      try { localStorage.setItem(STORAGE_KEY + '.broken', raw); } catch { /* не критично */ }
+    }
     return emptyData();
   }
-})();
+}
+
+let data = load();
 
 const listeners = new Set();
 
@@ -283,6 +348,13 @@ function commit() {
   const saved = writeRaw(JSON.stringify(data));
   for (const fn of listeners) fn(data);
   return saved;
+}
+
+/** Подхватывает файл заново: вкладка могла отстать от другой */
+export function reload() {
+  if (!fileStorage) return;
+  data = load();
+  for (const fn of listeners) fn(data);
 }
 
 // ---------- Операции ----------
