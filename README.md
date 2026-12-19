@@ -1,8 +1,33 @@
+<div align="center">
+
 # 🌙 Контроль сна
 
-Локальный трекер сна для студентов: утренний чек-ин за 15 секунд, оценка каждой
-ночи, долг сна, стрики и статистика. Без аккаунтов и облака — все данные
-остаются на вашем компьютере.
+**Локальный трекер сна для студентов**
+
+Утренний чек-ин за 15 секунд, оценка каждой ночи, долг сна, стрики и статистика.<br>
+Без аккаунтов и облака — все данные остаются на вашем компьютере.
+
+![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+<img src="docs/home.png" alt="Главный экран: сегодняшняя запись, баланс сна и стрики" width="800">
+
+</div>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/history.png" alt="Календарь ночей"></td>
+<td width="50%"><img src="docs/stats.png" alt="График длительности сна"></td>
+</tr>
+<tr>
+<td align="center">История</td>
+<td align="center">Статистика</td>
+</tr>
+</table>
+
+<sub>На снимках — демонстрационные данные.</sub>
 
 ## Возможности
 
