@@ -4,6 +4,7 @@ import {
 } from '../model.js';
 import { esc } from './common.js';
 import { renderBarcode } from './barcode.js';
+import { fileStorage } from '../state.js';
 
 function gradeBadge(grade, penalty) {
   return `<span class="grade grade-${grade}">${penalty} ${penalty === 1 ? 'очко' : (penalty % 10 >= 2 && penalty % 10 <= 4 && (penalty < 10 || penalty > 20) ? 'очка' : 'очков')}</span>`;
@@ -297,7 +298,9 @@ export function renderDashboard(state, flags) {
   return `
     <div class="view">
       ${flags.backupDue ? `<div class="msg warn">
-        Давно не делал бэкап. История живёт только в этом браузере —
+        Давно не делал бэкап. ${fileStorage
+          ? 'История лежит только на этом компьютере'
+          : 'История живёт только в этом браузере'} —
         <button class="btn-ghost" data-action="export" style="text-decoration:underline;padding:0;color:inherit;font:inherit">скачай JSON</button>.
       </div>` : ''}
 
